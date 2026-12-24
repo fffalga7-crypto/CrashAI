@@ -16,34 +16,29 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(28, 36, 28, 36)
             setBackgroundColor(Color.rgb(12, 17, 30))
         }
-
         val title = TextView(this).apply {
             text = "CrashAI"
             textSize = 32f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
-
         status = TextView(this).apply {
-            text = "جاهز لبدء قراءة الشاشة.\nاضغط الزر واسمح بمشاركة الشاشة."
+            text = "جاهز! ابدأ مشاركة الشاشة أو افتح محادثة الذكاء الاصطناعي."
             textSize = 17f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 24)
         }
-
         val startButton = Button(this).apply {
             text = "بدء قراءة الشاشة"
             setOnClickListener { requestScreenCapture() }
         }
-
         val stopButton = Button(this).apply {
             text = "إيقاف قراءة الشاشة"
             setOnClickListener {
@@ -51,11 +46,15 @@ class MainActivity : Activity() {
                 status.text = "تم إيقاف مشاركة الشاشة."
             }
         }
-
+        val chatButton = Button(this).apply {
+            text = "محادثة الذكاء الاصطناعي"
+            setOnClickListener { startActivity(Intent(this@MainActivity, ChatActivity::class.java)) }
+        }
         root.addView(title)
         root.addView(status)
         root.addView(startButton)
         root.addView(stopButton)
+        root.addView(chatButton)
         setContentView(root)
     }
 
@@ -64,11 +63,10 @@ class MainActivity : Activity() {
         startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
     }
 
-    @Deprecated("Deprecated by Android; retained for compatibility with supported devices")
+    @Deprecated("Deprecated by Android; retained for compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != captureRequestCode) return
-
         if (resultCode == RESULT_OK && data != null) {
             val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
@@ -79,9 +77,9 @@ class MainActivity : Activity() {
             } else {
                 startService(serviceIntent)
             }
-            status.text = "تم منح إذن مشاركة الشاشة وبدأ الالتقاط.\nالتعرّف على الحروف وحل الكلمات لم يُضافا بعد."
+            status.text = "مشاركة الشاشة نشطة. افتح المحادثة لتحليل صورة المرحلة."
         } else {
-            status.text = "لم يتم منح إذن مشاركة الشاشة. اضغط بدء وحاول مجدداً."
+            status.text = "لم يتم منح إذن مشاركة الشاشة."
         }
     }
 }
