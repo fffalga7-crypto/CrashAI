@@ -5,11 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
-import android.hardware.display.DisplayManager
-import android.hardware.display.VirtualDisplay
 import android.os.Build
 import android.os.IBinder
 
@@ -35,7 +36,11 @@ class ScreenCaptureService : Service() {
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -48,35 +53,47 @@ class ScreenCaptureService : Service() {
             intent?.getParcelableExtra(EXTRA_RESULT_DATA)
         }
 
-        if (resultData == null) {
+        if (resultCode != RESULT_OK || resultData == null) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projection = manager.getMediaProjection(resultCode, resultData)
-        val metrics = resources.displayMetrics
-        val width = metrics.widthPixels
-        val height = metrics.heightPixels
-        val density = metrics.densityDpi
+        try {
+            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            projection = manager.getMediaProjection(resultCode, resultData)
 
-        imageReader = ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2)
-        virtualDisplay = projection?.createVirtualDisplay(
-            "CrashAI-Screen",
-            width,
-            height,
-            density,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            imageReader?.surface,
-            null,
-            null
-        )
+            // Android 14+ requires the callback to be registered before creating the virtual display.
+            projection?.registerCallback(object : MediaProjection.Callback() {
+                override fun onStop() {
+                    releaseCapture()
+                    stopSelf()
+                }
+            }, null)
 
-        projection?.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() {
+            val metrics = resources.displayMetrics
+            val width = metrics.widthPixels
+            val height = metrics.heightPixels
+            val density = metrics.densityDpi
+
+            imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+            virtualDisplay = projection?.createVirtualDisplay(
+                "CrashAI-Screen",
+                width,
+                height,
+                density,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                imageReader?.surface,
+                null,
+                null
+            )
+
+            if (virtualDisplay == null) {
                 stopSelf()
             }
-        }, null)
+        } catch (e: Exception) {
+            releaseCapture()
+            stopSelf()
+        }
 
         return START_NOT_STICKY
     }
@@ -92,10 +109,16 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    override fun onDestroy() {
+    private fun releaseCapture() {
         virtualDisplay?.release()
+        virtualDisplay = null
         imageReader?.close()
-        projection?.stop()
+        imageReader = null
+        projection = null
+    }
+
+    override fun onDestroy() {
+        releaseCapture()
         super.onDestroy()
     }
 
