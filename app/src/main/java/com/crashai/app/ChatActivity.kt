@@ -165,7 +165,7 @@ class ChatActivity : Activity() {
                 requestContents.put(JSONObject().put("role", "user").put("parts", parts))
                 val body = JSONObject().put("contents", requestContents)
                 val connection = (URL(
-                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
                 ).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
