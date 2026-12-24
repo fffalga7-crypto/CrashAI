@@ -6,8 +6,10 @@ import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -16,51 +18,95 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply {
+
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28, 36, 28, 36)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(24, 28, 24, 28)
             setBackgroundColor(Color.rgb(12, 17, 30))
         }
         val title = TextView(this).apply {
             text = "CrashAI"
-            textSize = 32f
+            textSize = 34f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
+            setPadding(0, 12, 0, 8)
         }
-        status = TextView(this).apply {
-            text = "جاهز! ابدأ مشاركة الشاشة أو افتح محادثة الذكاء الاصطناعي."
-            textSize = 17f
+        val subtitle = TextView(this).apply {
+            text = "مساعدك لتحليل مراحل كلمات كراش"
+            textSize = 16f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 24)
+            setPadding(0, 0, 0, 22)
+        }
+        status = TextView(this).apply {
+            text = "اختر صورة المرحلة من المحادثة لبدء التحليل."
+            textSize = 15f
+            setTextColor(Color.rgb(190, 205, 225))
+            gravity = Gravity.CENTER
+            setPadding(12, 14, 12, 18)
+        }
+
+        val chatButton = Button(this).apply {
+            text = "افتح محادثة الذكاء الاصطناعي"
+            textSize = 16f
+            minHeight = 58
+            setOnClickListener {
+                try {
+                    startActivity(Intent(this@MainActivity, ChatActivity::class.java))
+                } catch (e: Exception) {
+                    status.text = "تعذر فتح المحادثة: ${e.localizedMessage ?: "خطأ غير معروف"}"
+                }
+            }
         }
         val startButton = Button(this).apply {
-            text = "بدء قراءة الشاشة"
+            text = "مشاركة الشاشة (تجريبي)"
             setOnClickListener { requestScreenCapture() }
         }
         val stopButton = Button(this).apply {
-            text = "إيقاف قراءة الشاشة"
+            text = "إيقاف مشاركة الشاشة"
             setOnClickListener {
                 stopService(Intent(this@MainActivity, ScreenCaptureService::class.java))
                 status.text = "تم إيقاف مشاركة الشاشة."
             }
         }
-        val chatButton = Button(this).apply {
-            text = "محادثة الذكاء الاصطناعي"
-            setOnClickListener { startActivity(Intent(this@MainActivity, ChatActivity::class.java)) }
+        val note = TextView(this).apply {
+            text = "ملاحظة: تحليل الصور يتم من داخل المحادثة. مشاركة الشاشة تجريبية ولا تستخرج الكلمات تلقائياً بعد."
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(8, 18, 8, 8)
         }
-        root.addView(title)
-        root.addView(status)
-        root.addView(startButton)
-        root.addView(stopButton)
-        root.addView(chatButton)
-        setContentView(root)
+
+        page.addView(title)
+        page.addView(subtitle)
+        page.addView(status)
+        page.addView(chatButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        page.addView(startButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        page.addView(stopButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        page.addView(note)
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(page)
+            setBackgroundColor(Color.rgb(12, 17, 30))
+        }
+        setContentView(scroll)
     }
 
     private fun requestScreenCapture() {
-        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
+        try {
+            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
+        } catch (e: Exception) {
+            status.text = "تعذر طلب مشاركة الشاشة: ${e.localizedMessage ?: "خطأ"}"
+        }
     }
 
     @Deprecated("Deprecated by Android; retained for compatibility")
@@ -72,12 +118,16 @@ class MainActivity : Activity() {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
             }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent)
-            } else {
-                startService(serviceIntent)
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent)
+                } else {
+                    startService(serviceIntent)
+                }
+                status.text = "مشاركة الشاشة بدأت. هذه الميزة تجريبية حالياً."
+            } catch (e: Exception) {
+                status.text = "تعذر بدء المشاركة: ${e.localizedMessage ?: "خطأ"}"
             }
-            status.text = "مشاركة الشاشة نشطة. افتح المحادثة لتحليل صورة المرحلة."
         } else {
             status.text = "لم يتم منح إذن مشاركة الشاشة."
         }
